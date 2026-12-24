@@ -223,7 +223,6 @@ export function CheckoutForm({ slug }) {
 						publishableKey={card.publishableKey}
 						total={card.order.total}
 						orderNumber={card.order.orderNumber}
-						returnUrl={`${window.location.origin}${orderPage(card.order, card.accessToken)}&paid=1`}
 						onPaid={cardPaid}
 						onCancel={leaveCard}
 					/>

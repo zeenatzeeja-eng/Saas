@@ -40,7 +40,7 @@ function storeAppearance(el) {
 	return appearance;
 }
 
-function PayForm({ total, returnUrl, onPaid, onCancel }) {
+function PayForm({ total, onPaid, onCancel }) {
 	const result = useCheckoutElements();
 	const [paying, setPaying] = useState(false);
 	const [error, setError] = useState("");
@@ -57,13 +57,18 @@ function PayForm({ total, returnUrl, onPaid, onCancel }) {
 		if (result.type !== "success" || paying) return;
 		setPaying(true);
 		setError("");
-		// "if_required": cards pay right here; only a bank check (3-D Secure) may open another page.
-		const done = await result.checkout.confirm({ redirect: "if_required", returnUrl });
-		if (done.type === "success") {
-			onPaid();
-			return;
+		try {
+			// "if_required": cards pay right here; only a bank check (3-D Secure) opens another page.
+			// The return URL is set on the server's session; passing it here again makes Stripe throw.
+			const done = await result.checkout.confirm({ redirect: "if_required" });
+			if (done.type === "success") {
+				onPaid();
+				return;
+			}
+			setError(done.error?.message || "Payment failed. Please check your card details.");
+		} catch (err) {
+			setError(err?.message || "Payment could not be completed. Please try again.");
 		}
-		setError(done.error.message || "Payment failed. Please check your card details.");
 		setPaying(false);
 	}
 
@@ -86,7 +91,7 @@ function PayForm({ total, returnUrl, onPaid, onCancel }) {
 }
 
 // Card form shown inside the store's own checkout page (Stripe Payment Element).
-export function CardPayment({ clientSecret, publishableKey, total, orderNumber, returnUrl, onPaid, onCancel }) {
+export function CardPayment({ clientSecret, publishableKey, total, orderNumber, onPaid, onCancel }) {
 	const [appearance, setAppearance] = useState(null);
 
 	if (!publishableKey) {
@@ -109,7 +114,7 @@ export function CardPayment({ clientSecret, publishableKey, total, orderNumber, 
 			<div ref={(el) => el && !appearance && setAppearance(storeAppearance(el))} className={`rounded-[var(--sf-radius)] border p-4 sm:p-5 ${sf.border}`}>
 				{appearance && (
 					<CheckoutElementsProvider stripe={stripeFor(publishableKey)} options={{ clientSecret, elementsOptions: { appearance } }}>
-						<PayForm total={total} returnUrl={returnUrl} onPaid={onPaid} onCancel={onCancel} />
+						<PayForm total={total} onPaid={onPaid} onCancel={onCancel} />
 					</CheckoutElementsProvider>
 				)}
 			</div>

@@ -39,6 +39,8 @@ export const env = {
 	// Stripe test-mode keys (sk_test_..., whsec_...). Card payments are off without them.
 	STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
 	STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+	// Public key for the card form in the browser (safe to share).
+	STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISH_KEY,
 	// Storefront base URL for Stripe return links; defaults to CLIENT_URL.
 	STOREFRONT_URL: process.env.STOREFRONT_URL || process.env.CLIENT_URL || "http://localhost:3000",
 };

@@ -123,13 +123,13 @@ export async function quote(req, res) {
 }
 
 export async function checkout(req, res) {
-	const { order, accessToken, checkoutUrl } = await placeOrder(slugOf(req), req.body, {
+	const { order, accessToken, cardPayment } = await placeOrder(slugOf(req), req.body, {
 		customerId: req.customer?._id ?? null,
 	});
 	res.status(201).json({
 		order: { id: String(order._id), orderNumber: order.orderNumber, total: order.total },
 		accessToken,
-		checkoutUrl,
+		cardPayment,
 	});
 }
 

@@ -10,6 +10,7 @@ process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
 process.env.CLOUDINARY_API_KEY = "test-key";
 process.env.CLOUDINARY_API_SECRET = "test-secret";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+process.env.STRIPE_PUBLISHABLE_KEY = "pk_test_x";
 const { default: app } = await import("../src/app.js");
 const { setStripeClient } = await import("../src/services/stripe.js");
 const { User } = await import("../src/models/User.js");
@@ -26,6 +27,7 @@ const skip = MONGODB_URI ? false : "MONGODB_URI is not set";
 
 const CUSTOMER = { name: "Sana Ali", phone: "03001234567", address: "House 12, Gulberg", city: "Lahore" };
 const TOKEN = "cart_token_1234567890abcd";
+const CARD_CUSTOMER = { ...CUSTOMER, email: "sana@x.io" };
 
 // Fake Stripe: remembers sessions and refunds; tests decide what each session reports.
 function fakeStripe() {
@@ -35,7 +37,7 @@ function fakeStripe() {
 			sessions: {
 				create: async (params) => {
 					const id = `cs_test_${fake.sessions.size + 1}`;
-					const s = { id, url: `https://checkout.stripe.test/${id}`, params, payment_status: "unpaid", status: "open", payment_intent: null };
+					const s = { id, client_secret: `${id}_secret_x`, params, payment_status: "unpaid", status: "open", payment_intent: null };
 					fake.sessions.set(id, s);
 					return s;
 				},
@@ -97,17 +99,24 @@ describe("payments, accounts, returns, abandoned carts, settings and admin", { s
 	test("card checkout: waits for Stripe, then becomes a paid order", async () => {
 		const { agent, slug, products } = await seller("card@x.io");
 		const off = await request(app).post(`/api/public/stores/${slug}/orders`).send({
-			items: [{ productId: products[0].id, quantity: 2 }], customer: CUSTOMER, paymentMethod: "card",
+			items: [{ productId: products[0].id, quantity: 2 }], customer: CARD_CUSTOMER, paymentMethod: "card",
 		});
 		assert.equal(off.status, 400, "card is off until the seller enables it");
 
 		await enableCard(agent);
-		const res = await request(app).post(`/api/public/stores/${slug}/orders`).send({
+		const noEmail = await request(app).post(`/api/public/stores/${slug}/orders`).send({
 			items: [{ productId: products[0].id, quantity: 2 }], customer: CUSTOMER, paymentMethod: "card",
 		});
+		assert.equal(noEmail.status, 400, "card payment needs an email for the receipt");
+		const res = await request(app).post(`/api/public/stores/${slug}/orders`).send({
+			items: [{ productId: products[0].id, quantity: 2 }], customer: CARD_CUSTOMER, paymentMethod: "card",
+		});
 		assert.equal(res.status, 201, JSON.stringify(res.body));
-		assert.match(res.body.checkoutUrl, /checkout\.stripe\.test/);
+		assert.equal(res.body.cardPayment.clientSecret, "cs_test_1_secret_x");
+		assert.equal(res.body.cardPayment.publishableKey, "pk_test_x");
 		const session = [...stripe.sessions.values()][0];
+		assert.equal(session.params.ui_mode, "elements", "card form is shown inside the store");
+		assert.equal(session.params.success_url, undefined);
 		assert.equal(session.params.line_items[0].price_data.unit_amount, 100000);
 		assert.equal(session.params.line_items[0].price_data.currency, "pkr");
 		assert.equal((await Product.findById(products[0].id)).stock, 3, "stock is held while paying");
@@ -128,7 +137,7 @@ describe("payments, accounts, returns, abandoned carts, settings and admin", { s
 		const { agent, slug, products } = await seller("expire@x.io");
 		await enableCard(agent);
 		const res = await request(app).post(`/api/public/stores/${slug}/orders`).send({
-			items: [{ productId: products[0].id, quantity: 2 }], customer: CUSTOMER, paymentMethod: "card",
+			items: [{ productId: products[0].id, quantity: 2 }], customer: CARD_CUSTOMER, paymentMethod: "card",
 		});
 		const event = { type: "checkout.session.expired", data: { object: { id: [...stripe.sessions.keys()][0] } } };
 		const bad = await request(app).post("/api/webhooks/stripe").set("stripe-signature", "bad").set("Content-Type", "application/json").send(JSON.stringify(event));
@@ -147,9 +156,9 @@ describe("payments, accounts, returns, abandoned carts, settings and admin", { s
 			stripe.sessions.get(id).status = "expired";
 		};
 		const res = await request(app).post(`/api/public/stores/${slug}/orders`).send({
-			items: [{ productId: products[0].id, quantity: 3 }], customer: CUSTOMER, paymentMethod: "card",
+			items: [{ productId: products[0].id, quantity: 3 }], customer: CARD_CUSTOMER, paymentMethod: "card",
 		});
-		assert.match([...stripe.sessions.values()][0].params.cancel_url, /checkout\?cancelled=/);
+		assert.match([...stripe.sessions.values()][0].params.return_url, /orders\/.+paid=1/);
 		const bad = await request(app).post(`/api/public/stores/${slug}/orders/${res.body.order.id}/cancel-payment`).send({ token: "nope" });
 		assert.equal(bad.status, 404);
 		const ok = await request(app).post(`/api/public/stores/${slug}/orders/${res.body.order.id}/cancel-payment`).send({ token: res.body.accessToken });
@@ -161,7 +170,7 @@ describe("payments, accounts, returns, abandoned carts, settings and admin", { s
 		const { agent, slug, products } = await seller("hook@x.io");
 		await enableCard(agent);
 		const res = await request(app).post(`/api/public/stores/${slug}/orders`).send({
-			items: [{ productId: products[0].id, quantity: 1 }], customer: CUSTOMER, paymentMethod: "card",
+			items: [{ productId: products[0].id, quantity: 1 }], customer: CARD_CUSTOMER, paymentMethod: "card",
 		});
 		const id = [...stripe.sessions.keys()][0];
 		const event = { type: "checkout.session.completed", data: { object: { id, payment_status: "paid", payment_intent: "pi_9" } } };
@@ -208,7 +217,7 @@ describe("payments, accounts, returns, abandoned carts, settings and admin", { s
 		const shopper = request.agent(app);
 		await shopper.post(`/api/public/stores/${slug}/account/register`).send({ name: "Sana", email: "r@x.io", password: "password123" });
 		const placed = await shopper.post(`/api/public/stores/${slug}/orders`).send({
-			items: [{ productId: products[0].id, quantity: 2 }], customer: CUSTOMER, paymentMethod: "card",
+			items: [{ productId: products[0].id, quantity: 2 }], customer: CARD_CUSTOMER, paymentMethod: "card",
 		});
 		const id = placed.body.order.id;
 		const session = [...stripe.sessions.values()][0];

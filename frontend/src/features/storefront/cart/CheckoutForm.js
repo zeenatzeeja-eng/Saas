@@ -8,6 +8,7 @@ import { useCartQuote } from "./useCartQuote";
 import { cancelCardPayment, placeOrder, trackCheckout } from "./cartApi";
 import { useCustomer } from "../account/CustomerProvider";
 import { OrderSummary } from "./CartView";
+import { CardPayment } from "./CardPayment";
 import { formatPrice } from "../format";
 import { sf } from "../sfClasses";
 
@@ -46,13 +47,14 @@ function Field({ label, id, error, optional, children }) {
 }
 
 // Same rules as the backend, checked here first for quick feedback.
-function validate(c) {
+function validate(c, payment) {
 	const errors = {};
 	if (c.name.trim().length < 2) errors.name = "Enter your full name";
 	if (!/^\+?\d{10,15}$/.test(c.phone.replace(/[\s\-()]/g, ""))) {
 		errors.phone = "Enter a valid phone number, e.g. 03001234567";
 	}
 	if (c.email.trim() && !/^\S+@\S+\.\S+$/.test(c.email.trim())) errors.email = "Enter a valid email";
+	else if (payment === "card" && !c.email.trim()) errors.email = "Enter your email to pay by card (your receipt is sent there)";
 	if (c.address.trim().length < 5) errors.address = "Enter your full address";
 	if (c.city.trim().length < 2) errors.city = "Enter your city";
 	return errors;
@@ -72,6 +74,8 @@ export function CheckoutForm({ slug }) {
 	const [errors, setErrors] = useState({});
 	const [error, setError] = useState("");
 	const [placing, setPlacing] = useState(false);
+	// Card step: the order is saved and the card form is shown on this page.
+	const [card, setCard] = useState(null);
 
 	// Returning customers: fill in details from their last order on this device.
 	useEffect(() => {
@@ -132,13 +136,13 @@ export function CheckoutForm({ slug }) {
 	async function handleSubmit(e) {
 		e.preventDefault();
 		if (placing) return;
-		const found = validate(customer);
+		const found = validate(customer, payment);
 		setErrors(found);
 		if (Object.keys(found).length) return;
 		setPlacing(true);
 		setError("");
 		try {
-			const { order, accessToken, checkoutUrl } = await placeOrder(slug, {
+			const { order, accessToken, cardPayment } = await placeOrder(slug, {
 				items: items.map(({ productId, variantId, quantity }) => ({ productId, variantId, quantity })),
 				customer,
 				paymentMethod: payment,
@@ -147,9 +151,11 @@ export function CheckoutForm({ slug }) {
 			});
 			const { notes: _notes, ...toSave } = customer;
 			localStorage.setItem(SAVED_KEY, JSON.stringify(toSave));
-			if (checkoutUrl) {
-				// Card: pay on Stripe's page. The cart is kept until payment succeeds.
-				window.location.assign(checkoutUrl);
+			if (cardPayment) {
+				// Card: show the card form here. The cart is kept until payment succeeds.
+				setCard({ ...cardPayment, order, accessToken });
+				setPlacing(false);
+				window.scrollTo({ top: 0, behavior: "smooth" });
 				return;
 			}
 			cartTokenFor(slug, true);
@@ -161,7 +167,22 @@ export function CheckoutForm({ slug }) {
 		}
 	}
 
-	if (ready && items.length === 0 && !placing) {
+	const orderPage = (o, token) => `/${slug}/orders/${o.id}?token=${token}`;
+
+	function cardPaid() {
+		cartTokenFor(slug, true);
+		clear();
+		router.replace(`${orderPage(card.order, card.accessToken)}&paid=1`);
+	}
+
+	// Back to the form: release the reserved stock and close the Stripe session.
+	async function leaveCard() {
+		const { order, accessToken } = card;
+		setCard(null);
+		await cancelCardPayment(slug, order.id, accessToken).catch(() => {});
+	}
+
+	if (ready && items.length === 0 && !placing && !card) {
 		return (
 			<div className="py-24 text-center">
 				<h1 className={`${sf.heading} text-3xl font-semibold`}>Your cart is empty</h1>
@@ -196,6 +217,18 @@ export function CheckoutForm({ slug }) {
 					)}
 				</div>
 
+				{card ? (
+					<CardPayment
+						clientSecret={card.clientSecret}
+						publishableKey={card.publishableKey}
+						total={card.order.total}
+						orderNumber={card.order.orderNumber}
+						returnUrl={`${window.location.origin}${orderPage(card.order, card.accessToken)}&paid=1`}
+						onPaid={cardPaid}
+						onCancel={leaveCard}
+					/>
+				) : (
+				<>
 				<section className="space-y-4">
 					<h2 className={`${sf.heading} text-lg font-semibold`}>Contact</h2>
 					<div className="grid gap-4 sm:grid-cols-2">
@@ -206,7 +239,7 @@ export function CheckoutForm({ slug }) {
 							<input id="co-phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="03001234567" value={customer.phone} onChange={set("phone")} className={inputClass} />
 						</Field>
 					</div>
-					<Field label="Email" id="co-email" optional error={errors.email}>
+					<Field label="Email" id="co-email" optional={payment !== "card"} error={errors.email}>
 						<input id="co-email" type="email" autoComplete="email" value={customer.email} onChange={set("email")} className={inputClass} />
 					</Field>
 				</section>
@@ -229,7 +262,7 @@ export function CheckoutForm({ slug }) {
 					<div role="radiogroup" aria-label="Payment method" className="space-y-3">
 						{[
 							{ key: "cod", title: "Cash on Delivery", text: "Pay in cash when your order arrives." },
-							{ key: "card", title: "Credit / debit card", text: "Pay securely with Stripe. Test card: 4242 4242 4242 4242." },
+							{ key: "card", title: "Credit / debit card", text: "Visa, Mastercard and more. Pay securely on this page." },
 						]
 							.filter((m) => !payments || payments[m.key])
 							.map((m) => {
@@ -255,6 +288,8 @@ export function CheckoutForm({ slug }) {
 							})}
 					</div>
 				</section>
+				</>
+				)}
 			</div>
 
 			<div className="space-y-4 lg:sticky lg:top-6 lg:self-start">
@@ -271,6 +306,7 @@ export function CheckoutForm({ slug }) {
 								</li>
 							))}
 						</ul>
+						{!card && (
 						<div className={`space-y-2 border-t pt-4 ${sf.border}`}>
 							{couponCode && quote.coupon?.valid ? (
 								<div className="flex items-center justify-between rounded-[var(--sf-btn-radius)] bg-[var(--sf-surface)] px-3 py-2 text-sm">
@@ -312,6 +348,7 @@ export function CheckoutForm({ slug }) {
 								<p className="text-xs text-red-600">{quote.coupon.message}</p>
 							)}
 						</div>
+						)}
 						{quote.problems.length > 0 && (
 							<p className="text-sm text-red-600">
 								{quote.problems[0].message}.{" "}
@@ -325,6 +362,7 @@ export function CheckoutForm({ slug }) {
 								{error || quoteError}
 							</p>
 						)}
+						{!card && (
 						<button
 							type="submit"
 							disabled={placing || quote.problems.length > 0}
@@ -332,12 +370,13 @@ export function CheckoutForm({ slug }) {
 						>
 							{placing
 								? payment === "card"
-									? "Opening secure payment..."
+									? "Preparing card payment..."
 									: "Placing order..."
 								: payment === "card"
-									? `Pay ${formatPrice(quote.total)} with card`
+									? `Continue to card payment · ${formatPrice(quote.total)}`
 									: `Place order · ${formatPrice(quote.total)}`}
 						</button>
+						)}
 					</OrderSummary>
 				) : (
 					<div className={`h-72 animate-pulse rounded-[var(--sf-radius)] ${sf.surface}`} />

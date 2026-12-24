@@ -306,20 +306,23 @@ async function startCardPayment(store, order, accessToken, customerEmail) {
 		});
 		discounts = [{ coupon: c.id }];
 	}
+	// ui_mode "elements": the card form shows inside our own checkout page
+	// (Stripe Payment Element), not on Stripe's hosted page.
 	const session = await stripe.checkout.sessions.create({
 		mode: "payment",
+		ui_mode: "elements",
 		line_items: lineItems,
 		...(discounts ? { discounts } : {}),
 		...(customerEmail ? { customer_email: customerEmail } : {}),
 		client_reference_id: String(order._id),
 		metadata: { orderId: String(order._id), storeId: String(store._id) },
-		success_url: storefrontUrl(`${orderPath}&paid=1`),
-		cancel_url: storefrontUrl(`/${store.slug}/checkout?cancelled=${order._id}&token=${accessToken}`),
+		// Only used when a bank needs an extra check (3-D Secure) on another page.
+		return_url: storefrontUrl(`${orderPath}&paid=1`),
 		expires_at: Math.floor(Date.now() / 1000) + CARD_SESSION_MINUTES * 60,
 	});
 	order.stripeSessionId = session.id;
 	await order.save();
-	return session.url;
+	return session.client_secret;
 }
 
 // Public: place an order. COD orders are confirmed at once; card orders wait for Stripe.
@@ -331,6 +334,7 @@ export async function placeOrder(slug, { items, customer, paymentMethod, cartTok
 	}
 	const priced = await priceCart(store, items, { couponCode });
 	const isCard = paymentMethod === "card";
+	if (isCard && !customer.email) throw new AppError(400, "Enter your email to pay by card (your receipt is sent there)");
 	const { order, accessToken } = await createOrder(store, priced, {
 		customer,
 		customerId,
@@ -339,10 +343,11 @@ export async function placeOrder(slug, { items, customer, paymentMethod, cartTok
 		source: "online",
 	});
 
-	let checkoutUrl = null;
+	let cardPayment = null;
 	if (isCard) {
 		try {
-			checkoutUrl = await startCardPayment(store, order, accessToken, customer.email);
+			const clientSecret = await startCardPayment(store, order, accessToken, customer.email);
+			cardPayment = { clientSecret, publishableKey: env.STRIPE_PUBLISHABLE_KEY ?? null };
 		} catch (err) {
 			logger.error({ err, orderId: order._id }, "stripe checkout session failed");
 			await cancelUnpaid(order, "Card payment could not start");
@@ -356,7 +361,7 @@ export async function placeOrder(slug, { items, customer, paymentMethod, cartTok
 		);
 	}
 	logger.info({ storeId: store._id, orderId: order._id, paymentMethod }, "order placed");
-	return { order, accessToken, checkoutUrl };
+	return { order, accessToken, cardPayment };
 }
 
 async function cancelUnpaid(order, note) {

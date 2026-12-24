@@ -116,13 +116,13 @@ describe("coupons", { skip }, () => {
 		const created = [];
 		setStripeClient({
 			coupons: { create: async (p) => (created.push(p), { id: "co_1" }) },
-			checkout: { sessions: { create: async (p) => ({ id: "cs_1", url: "https://stripe.test/cs_1", params: p }) } },
+			checkout: { sessions: { create: async (p) => ({ id: "cs_1", client_secret: "cs_1_secret", params: p }) } },
 		});
 		const { agent, slug, productId } = await seller("c5@x.io");
 		const s = (await agent.get("/api/settings")).body.settings;
 		await agent.put("/api/settings").send({ ...s, payments: { cod: true, card: true } });
 		await agent.post("/api/coupons").send({ code: "CARD5", type: "percent", value: 5 });
-		const res = await order(slug, productId, 2, "CARD5", { paymentMethod: "card" });
+		const res = await order(slug, productId, 2, "CARD5", { paymentMethod: "card", customer: { ...CUSTOMER, email: "sana@x.io" } });
 		assert.equal(res.status, 201, JSON.stringify(res.body));
 		assert.deepEqual(created[0], { amount_off: 10000, currency: "pkr", duration: "once", name: "Code CARD5" });
 		setStripeClient(null);

@@ -32,11 +32,16 @@ npm run dev | npm run build | npm run lint
 ## Environment
 
 - `backend/.env`: `MONGODB_URI` and `JWT_SECRET` (≥32 chars) are required (`assertEnv` in `src/config/env.js`); also `CLIENT_URL` (CORS origin, and base of seller reset links), `CLOUDINARY_*`, `SUPER_ADMIN_*`, optional `STRIPE_*`, `RESEND_API_KEY`/`EMAIL_FROM`/`APP_NAME`, `STOREFRONT_URL`, `TRUST_PROXY`. See `backend/.env.example`.
-- `frontend/.env.local`: `NEXT_PUBLIC_API_URL` (backend base URL, e.g. `http://localhost:5000/api`).
+- `frontend/.env.local`: `NEXT_PUBLIC_API_URL` (backend origin without `/api`, e.g. `http://localhost:5000`). Server-rendered pages call it directly; the browser calls same-origin `/api/*`, which `next.config.mjs` rewrites to it, so login cookies stay first-party when frontend and backend live on different domains.
+
+## Deployment (Vercel, two projects)
+
+- Backend project (root `backend/`): `vercel.json` sends every request to `api/index.js`, which runs `prepare()` from `src/startup.js` (connect Mongo, `Model.init()`, variant backfill, home migration) once per cold start, then hands the request to `app`. `src/server.js` uses the same `prepare()` for `npm run dev`/`npm start`. Vercel caps a request body at 4.5 MB, so product photos are shrunk to ~1.3 MB each before upload. Request logs carry `clientIp` (what rate limits key on); set `TRUST_PROXY` so it is the visitor's IP.
+- Frontend project (root `frontend/`): `NEXT_PUBLIC_API_URL` = backend URL (needed at build time for the rewrite). Backend `CLIENT_URL`/`STOREFRONT_URL` = frontend URL. Stripe webhook points at `<backend>/api/webhooks/stripe`.
 
 ## Backend architecture
 
-Layering: `routes/` → middleware → `controllers/` → `services/` → `models/`. Routes are mounted in `src/app.js`; `src/server.js` only connects Mongo, builds indexes (`Model.init()`), and listens — tests import `app.js` directly via supertest.
+Layering: `routes/` → middleware → `controllers/` → `services/` → `models/`. Routes are mounted in `src/app.js`; `src/server.js` runs `prepare()` (`src/startup.js`: connect Mongo, build indexes, one-time data upgrades) and listens — tests import `app.js` directly via supertest.
 
 - **Auth**: JWT in an httpOnly cookie named `token` (`utils/token.js`). `authenticate` reloads the user from DB on every request (so block/role/storeId changes apply instantly) and sets `req.user`.
 - **Roles**: `super_admin`, `store_admin`, `customer` (`models/User.js`). Seller routers apply `authenticate, requireRole("store_admin"), requireStore` at router level. `requireStore` verifies `req.user.storeId` points to a store the user owns, clearing a stale id and returning 409 "Create your store first" otherwise.

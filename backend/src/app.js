@@ -35,7 +35,9 @@ app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 app.post("/api/webhooks/stripe", express.raw({ type: "application/json" }), stripeWebhook);
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
-app.use(pinoHttp({ logger }));
+// clientIp: the address rate limits use. After deploying, check it differs per visitor
+// (set TRUST_PROXY so it is the visitor's IP, not a proxy's).
+app.use(pinoHttp({ logger, customProps: (req) => ({ clientIp: req.ip }) }));
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);

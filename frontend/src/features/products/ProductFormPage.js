@@ -120,7 +120,7 @@ export function ProductFormPage({ productId }) {
 		try {
 			// Bari photos yahin chhoti ho jati hain (2 MB se kam), seller ko kuch nahi karna.
 			const ready = [];
-			for (const file of picked) ready.push(await prepareImage(file, { maxSide: 2000 }));
+			for (const file of picked) ready.push(await prepareImage(file, { maxSide: 2000, maxBytes: 1.3 * 1024 * 1024 }));
 			setNewImages((prev) => [
 				...prev,
 				...ready.map((file) => ({ file, url: URL.createObjectURL(file) })),

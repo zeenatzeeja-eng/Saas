@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* Dark styles only apply under a .dark class (never set today), so the dashboard
+   looks the same whatever the visitor's OS setting is. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens for the seller dashboard.
+ * Neutral zinc surfaces + one brand color (plum), Inter for text.
+ * The public storefront does not use these: it gets its colors and fonts
+ * from the store's theme (see features/storefront/themes).
+ */
+:root {
+	--background: #ffffff;
+	--foreground: #18181b;
+	color-scheme: light;
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+
+	--color-brand-50: #fbf3f8;
+	--color-brand-100: #f6e4ef;
+	--color-brand-200: #edc7df;
+	--color-brand-300: #df9ec6;
+	--color-brand-400: #cc6fa6;
+	--color-brand-500: #b24a88;
+	--color-brand-600: #962f6e;
+	--color-brand-700: #7c2359;
+	--color-brand-800: #661e4a;
+	--color-brand-900: #551b3f;
+
+	--font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+body {
+	background: var(--background);
+	color: var(--foreground);
+	font-family: var(--font-sans);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Announcement bar messages fade in when they change. */
+@keyframes fadeIn {
+	from { opacity: 0; transform: translateY(-2px); }
+	to { opacity: 1; transform: none; }
+}
+
+/* Storefront button and card styles picked by the theme. StoreShell sets the
+   data attributes; sf.button carries .sf-btn and product cards carry .sf-card. */
+[data-sf-buttons="outline"] .sf-btn {
+	background-color: transparent;
+	color: var(--sf-primary);
+	box-shadow: inset 0 0 0 1.5px var(--sf-primary);
+}
+[data-sf-buttons="outline"] .sf-btn:hover {
+	background-color: var(--sf-primary);
+	color: var(--sf-on-primary);
+	opacity: 1;
+}
+[data-sf-cards="bordered"] .sf-card,
+[data-sf-cards="shadow"] .sf-card {
+	border-radius: var(--sf-radius);
+	padding: 10px 10px 14px;
+	background-color: var(--sf-bg);
+}
+[data-sf-cards="bordered"] .sf-card {
+	border: 1px solid var(--sf-border);
+}
+[data-sf-cards="shadow"] .sf-card {
+	box-shadow: 0 6px 24px rgb(0 0 0 / 0.07);
+	transition: box-shadow 0.2s;
+}
+[data-sf-cards="shadow"] .sf-card:hover {
+	box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+}

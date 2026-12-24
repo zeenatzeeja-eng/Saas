@@ -15,6 +15,9 @@ export const env = {
 	// Set to the number of proxies in front of the API (e.g. 1 on Render/Heroku),
 	// so rate limits see the real client IP. Empty = no proxy.
 	TRUST_PROXY: process.env.TRUST_PROXY,
+	// Shared with the frontend: its proxy sends the visitor's IP in x-client-ip,
+	// signed with this value. Empty = the header is ignored.
+	PROXY_SECRET: process.env.PROXY_SECRET,
 	// AI store name ideas. Gemini (free tier) is used when GEMINI_API_KEY is set;
 	// otherwise Claude when ANTHROPIC_API_KEY is set; otherwise AI is off.
 	GEMINI_API_KEY: process.env.GEMINI_API_KEY,

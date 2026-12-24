@@ -1,4 +1,4 @@
-// Browser: same-origin "/api/..." (next.config.mjs passes it on to the backend),
+// Browser: same-origin "/api/..." (src/proxy.js passes it on to the backend),
 // so the login cookie belongs to this site and is never a third-party cookie.
 // Server (pages rendered by Next): straight to the backend.
 const API_URL = typeof window === "undefined" ? process.env.NEXT_PUBLIC_API_URL : "";

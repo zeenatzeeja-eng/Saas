@@ -4,6 +4,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { pinoHttp } from "pino-http";
 import { env } from "./config/env.js";
+import { trustedClientIp } from "./middleware/clientIp.js";
 import { logger } from "./config/logger.js";
 import healthRoutes from "./routes/health.js";
 import authRoutes from "./routes/auth.js";
@@ -29,6 +30,8 @@ if (env.TRUST_PROXY) {
 	app.set("trust proxy", Number.isInteger(hops) ? hops : env.TRUST_PROXY);
 }
 
+// Before anything that reads req.ip (rate limits, logs).
+app.use(trustedClientIp);
 app.use(helmet());
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 // Stripe needs the exact raw body to check its signature, so this route comes before express.json.

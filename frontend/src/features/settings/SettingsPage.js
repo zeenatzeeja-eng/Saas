@@ -3,7 +3,18 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, CardHeader, Checkbox, Field, Input, LoadingBlock, PageHeader, Switch } from "@/components/ui";
 import { prepareImage } from "@/lib/prepareImage";
-import { getDelivery, getSettings, removeLogo, saveDelivery, saveSettings, uploadLogo } from "@/features/orders/ordersApi";
+import {
+	getDelivery,
+	getSettings,
+	removeLogo,
+	saveBranding,
+	saveDelivery,
+	saveSettings,
+	saveTracking,
+	uploadLogo,
+} from "@/features/orders/ordersApi";
+import { Locked, PlanErrorMessage } from "@/features/billing/Locked";
+import { PLATFORM_NAME } from "@/lib/brand";
 
 // Rs text <-> paisa
 const toRs = (paisa) => (paisa === null || paisa === undefined ? "" : String(paisa / 100));
@@ -276,6 +287,110 @@ function StoreSettings() {
 	);
 }
 
+// Pro / Business settings. Locked boxes show for other plans (the server checks too).
+function PremiumSettings() {
+	const [branding, setBranding] = useState(null);
+	const [tracking, setTracking] = useState(null);
+	const [busy, setBusy] = useState("");
+	const [notice, setNotice] = useState("");
+	const [error, setError] = useState(null);
+
+	useEffect(() => {
+		let cancelled = false;
+		getSettings()
+			.then((d) => {
+				if (cancelled) return;
+				setBranding(d.settings.branding);
+				setTracking(d.settings.tracking);
+			})
+			.catch((err) => !cancelled && setError(err));
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	async function toggleBadge(hidePoweredBy) {
+		setBusy("branding");
+		setError(null);
+		try {
+			const d = await saveBranding({ hidePoweredBy });
+			setBranding(d.settings.branding);
+			setNotice(hidePoweredBy ? "The badge is hidden on your store" : "The badge shows on your store again");
+		} catch (err) {
+			setError(err);
+		} finally {
+			setBusy("");
+		}
+	}
+
+	async function saveIds(e) {
+		e.preventDefault();
+		setBusy("tracking");
+		setError(null);
+		try {
+			const d = await saveTracking(tracking);
+			setTracking(d.settings.tracking);
+			setNotice("Tracking saved. It works on your live store pages.");
+		} catch (err) {
+			setError(err);
+		} finally {
+			setBusy("");
+		}
+	}
+
+	if (!branding || !tracking) return error ? <Alert tone="error">{error.message}</Alert> : null;
+	return (
+		<div className="space-y-6">
+			<Alert tone="success" onDismiss={() => setNotice("")}>
+				{notice}
+			</Alert>
+			<PlanErrorMessage error={error} />
+			<Locked feature="removeBranding" title={`Remove the "Powered by ${PLATFORM_NAME}" badge`}>
+				<Card>
+					<CardHeader title="Branding" description="Your store footer, with or without our badge." />
+					<div className="p-5">
+						<Switch
+							label={`Hide "Powered by ${PLATFORM_NAME}"`}
+							description="Your store then shows only your own name in the footer."
+							checked={branding.hidePoweredBy}
+							disabled={busy === "branding"}
+							onChange={toggleBadge}
+						/>
+					</div>
+				</Card>
+			</Locked>
+			<Locked feature="tracking" title="Facebook Pixel and Google Analytics">
+				<Card>
+					<CardHeader
+						title="Tracking"
+						description="See visits from your ads. Paste only the ID; your store adds the tracking code for you."
+					/>
+					<form onSubmit={saveIds} className="space-y-4 p-5">
+						<Field label="Facebook (Meta) Pixel ID" htmlFor="trk-pixel" optional hint="Digits only, from Meta Events Manager, e.g. 123456789012345.">
+							<Input
+								id="trk-pixel"
+								inputMode="numeric"
+								value={tracking.metaPixelId}
+								onChange={(e) => setTracking((t) => ({ ...t, metaPixelId: e.target.value.trim() }))}
+							/>
+						</Field>
+						<Field label="Google Analytics measurement ID" htmlFor="trk-ga" optional hint="Starts with G-, from your GA4 data stream, e.g. G-ABC123XYZ9.">
+							<Input
+								id="trk-ga"
+								value={tracking.gaMeasurementId}
+								onChange={(e) => setTracking((t) => ({ ...t, gaMeasurementId: e.target.value.trim() }))}
+							/>
+						</Field>
+						<Button type="submit" size="sm" loading={busy === "tracking"}>
+							Save tracking
+						</Button>
+					</form>
+				</Card>
+			</Locked>
+		</div>
+	);
+}
+
 export function SettingsPage() {
 	return (
 		<div>
@@ -283,6 +398,7 @@ export function SettingsPage() {
 			<div className="max-w-3xl space-y-6">
 				<StoreSettings />
 				<DeliverySettings />
+				<PremiumSettings />
 			</div>
 		</div>
 	);

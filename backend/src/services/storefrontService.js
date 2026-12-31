@@ -5,14 +5,21 @@ import { Product } from "../models/Product.js";
 import { Store } from "../models/Store.js";
 import { AppError } from "../utils/AppError.js";
 import { deleteImage } from "./imageService.js";
-import { publicTheme, STYLE_DEFAULTS } from "../validators/theme.js";
+import { PREMIUM_THEMES, publicTheme, STYLE_DEFAULTS } from "../validators/theme.js";
+import { assertFeature, canUse, currentPlan } from "./accessService.js";
 import { starterHome } from "../validators/home.js";
 import { availablePayments } from "./orderService.js";
 import { publicAnnouncement, resolveHome } from "./homeService.js";
 
 // Store details every storefront page needs (header logo, footer contact, checkout options).
-const STORE_FIELDS = "name slug logo contact payments returnDays";
-function storeInfo(store) {
+const STORE_FIELDS = "name slug logo contact payments returnDays planId subscription branding tracking";
+// Premium perks follow the plan that applies right now: after a downgrade the badge
+// comes back and tracking stops, but the saved settings stay for an upgrade.
+async function storeInfo(store) {
+	const plan = await currentPlan(store);
+	const tracking = canUse(plan, "tracking")
+		? { metaPixelId: store.tracking?.metaPixelId || null, gaMeasurementId: store.tracking?.gaMeasurementId || null }
+		: null;
 	return {
 		name: store.name,
 		slug: store.slug,
@@ -26,6 +33,8 @@ function storeInfo(store) {
 		},
 		payments: availablePayments(store),
 		returnDays: store.returnDays ?? 7,
+		showPoweredBy: !(canUse(plan, "removeBranding") && store.branding?.hidePoweredBy),
+		tracking: tracking && (tracking.metaPixelId || tracking.gaMeasurementId) ? tracking : null,
 	};
 }
 
@@ -96,7 +105,7 @@ async function storePage(store, layout) {
 	const home = await resolveHome(store, layout, banners);
 
 	return {
-		store: storeInfo(store),
+		store: await storeInfo(store),
 		theme: publicTheme(store.theme, layout?.style),
 		announcement: home.announcement,
 		menus: {
@@ -144,7 +153,7 @@ export async function getPublicCategory(slug, categorySlug) {
 	}).sort({ createdAt: -1 });
 
 	return {
-		store: storeInfo(store),
+		store: await storeInfo(store),
 		theme: publicTheme(store.theme, store.home?.style),
 		announcement: publicAnnouncement(store.home, store.slug),
 		category: {
@@ -185,7 +194,7 @@ export async function getPublicProduct(slug, id) {
 	if (!product) throw new AppError(404, "Product not found");
 
 	return {
-		store: storeInfo(store),
+		store: await storeInfo(store),
 		theme: publicTheme(store.theme, store.home?.style),
 		announcement: publicAnnouncement(store.home, store.slug),
 		menus: {
@@ -287,6 +296,8 @@ export async function getTheme(storeId) {
 export async function saveTheme(storeId, { key, layout }) {
 	const store = await Store.findById(storeId).select("theme home homeDraft");
 	if (!store) throw new AppError(404, "Store not found");
+	// A premium theme needs the plan, unless the store already uses it (kept after a downgrade).
+	if (PREMIUM_THEMES.includes(key) && store.theme?.key !== key) await assertFeature(storeId, "premiumThemes");
 	const live = store.home ?? starterHome();
 	const draft = store.homeDraft ?? null;
 	store.theme = { key, primaryColor: null };
@@ -307,7 +318,7 @@ export async function getPublicShell(slug) {
 	const store = await Store.findOne({ slug, status: "active" }).select(`${STORE_FIELDS} menus theme home`);
 	if (!store) throw new AppError(404, "Store not found");
 	return {
-		store: storeInfo(store),
+		store: await storeInfo(store),
 		theme: publicTheme(store.theme, store.home?.style),
 		announcement: publicAnnouncement(store.home, store.slug),
 		menus: {

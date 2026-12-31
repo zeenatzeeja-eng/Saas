@@ -5,6 +5,8 @@ import { sf } from "./sfClasses";
 import { CartButton } from "./cart/CartButton";
 import { AccountButton } from "./account/AccountButton";
 import { AnnouncementBar } from "./AnnouncementBar";
+import { StoreTracking } from "./StoreTracking";
+import { PLATFORM_NAME } from "@/lib/brand";
 
 function whatsappHref(number, storeName) {
 	let digits = number.replace(/\D/g, "");
@@ -35,7 +37,8 @@ function MenuLinks({ items, uppercase, className = "" }) {
 
 // Header, footer, menus, colors and fonts shared by every storefront page.
 // themeKey can override the saved theme (used for "Preview" from the dashboard).
-export function StoreShell({ data, children, previewKey }) {
+// preview / previewKey: the seller's own previews, which never send tracking events.
+export function StoreShell({ data, children, previewKey, preview = false }) {
 	const slug = data.store.slug;
 	const theme = previewKey ? { key: previewKey, primaryColor: null, style: {} } : data.theme;
 	const t = resolveTheme(theme);
@@ -151,11 +154,20 @@ export function StoreShell({ data, children, previewKey }) {
 					)}
 				</div>
 				<div className={`border-t ${sf.border}`}>
-					<p className={`${sf.container} py-5 text-xs ${sf.muted}`}>
-						© {new Date().getFullYear()} {data.store.name}
-					</p>
+					<div className={`${sf.container} flex flex-wrap items-center justify-between gap-2 py-5 text-xs ${sf.muted}`}>
+						<p>
+							© {new Date().getFullYear()} {data.store.name}
+						</p>
+						{/* Free plans show the platform badge; Pro and Business can turn it off. */}
+						{data.store.showPoweredBy !== false && (
+							<Link href="/" className="hover:underline">
+								Powered by {PLATFORM_NAME}
+							</Link>
+						)}
+					</div>
 				</div>
 			</footer>
+			{!previewKey && !preview && <StoreTracking tracking={data.store.tracking} />}
 
 			{contact.whatsapp && (
 				<a

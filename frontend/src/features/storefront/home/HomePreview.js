@@ -55,7 +55,7 @@ export function HomePreview() {
 			}}
 			onSubmitCapture={(e) => e.preventDefault()}
 		>
-			<StoreShell data={data}>
+			<StoreShell data={data} preview>
 				<HomeSections sections={data.sections} slug={data.store.slug} />
 			</StoreShell>
 		</div>

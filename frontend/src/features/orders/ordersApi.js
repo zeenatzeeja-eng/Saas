@@ -64,6 +64,15 @@ export function saveSettings(body) {
 	return apiFetch("/api/settings", { method: "PUT", body });
 }
 
+// Premium settings (Pro / Business; the server checks the plan).
+export function saveBranding(body) {
+	return apiFetch("/api/settings/branding", { method: "PUT", body });
+}
+
+export function saveTracking(body) {
+	return apiFetch("/api/settings/tracking", { method: "PUT", body });
+}
+
 export function uploadLogo(file) {
 	const body = new FormData();
 	body.append("image", file);

@@ -51,6 +51,7 @@ export const THEMES = [
 	},
 	{
 		key: "luxe",
+		premium: true, // Pro / Business (backend PREMIUM_THEMES)
 		name: "Luxe",
 		description: "Dark background with gold accents. A premium, high-end feel.",
 		colors: {
@@ -74,6 +75,7 @@ export const THEMES = [
 	},
 	{
 		key: "botanical",
+		premium: true, // Pro / Business (backend PREMIUM_THEMES)
 		name: "Botanical",
 		description: "Warm cream and sage green. Natural and organic products.",
 		colors: {
@@ -141,6 +143,7 @@ export const THEMES = [
 	},
 	{
 		key: "bold",
+		premium: true, // Pro / Business (backend PREMIUM_THEMES)
 		name: "Bold",
 		description: "Black, white and a strong red. Big type for makeup and trend brands.",
 		colors: {
@@ -163,6 +166,7 @@ export const THEMES = [
 	},
 	{
 		key: "festive",
+		premium: true, // Pro / Business (backend PREMIUM_THEMES)
 		name: "Festive",
 		description: "Maroon and gold with a classic serif. Made for Eid and wedding season.",
 		colors: {

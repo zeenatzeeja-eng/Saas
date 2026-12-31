@@ -19,6 +19,12 @@ function shape(store) {
 		payments: { cod: store.payments?.cod !== false, card: Boolean(store.payments?.card) },
 		returnDays: store.returnDays ?? 7,
 		stripeAvailable: stripeEnabled(),
+		// Saved values; whether they take effect depends on the plan (storefront checks it).
+		branding: { hidePoweredBy: Boolean(store.branding?.hidePoweredBy) },
+		tracking: {
+			metaPixelId: store.tracking?.metaPixelId ?? "",
+			gaMeasurementId: store.tracking?.gaMeasurementId ?? "",
+		},
 	};
 }
 
@@ -44,6 +50,21 @@ export async function saveSettings(storeId, data) {
 	store.contact = data.contact;
 	store.payments = data.payments;
 	store.returnDays = data.returnDays;
+	await store.save();
+	return shape(store);
+}
+
+// Premium settings (routes lock them with requireFeature).
+export async function saveBranding(storeId, { hidePoweredBy }) {
+	const store = await load(storeId);
+	store.branding = { hidePoweredBy };
+	await store.save();
+	return shape(store);
+}
+
+export async function saveTracking(storeId, { metaPixelId, gaMeasurementId }) {
+	const store = await load(storeId);
+	store.tracking = { metaPixelId, gaMeasurementId };
 	await store.save();
 	return shape(store);
 }

@@ -8,6 +8,8 @@ import { useStore } from "@/features/store/useStore";
 import { getTheme, saveTheme } from "../storefrontApi";
 import { THEMES, getPreset } from "./presets";
 import { ThemePreview } from "./ThemePreview";
+import { usePlan } from "@/features/billing/usePlan";
+import { BILLING_HREF } from "@/features/billing/Locked";
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -74,6 +76,7 @@ function ApplyModal({ theme, busy, onApply, onClose }) {
 
 export function ThemesPage() {
 	const { store } = useStore();
+	const { can } = usePlan();
 	const [saved, setSaved] = useState(null); // { key, primaryColor, style }
 	const [applying, setApplying] = useState(null); // preset being applied
 	const [busy, setBusy] = useState(false);
@@ -188,6 +191,8 @@ export function ThemesPage() {
 				<div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
 					{THEMES.map((t) => {
 						const isActive = t.key === saved.key;
+						// Premium themes: Pro / Business only (a store keeps one it already uses).
+						const locked = t.premium && !can("premiumThemes");
 						return (
 							<article
 								key={t.key}
@@ -207,6 +212,12 @@ export function ThemesPage() {
 											<div className="flex items-center gap-2">
 												<h3 className="font-semibold text-zinc-900">{t.name}</h3>
 												{isActive && <Badge tone="success">Active</Badge>}
+												{t.premium && (
+													<Badge tone="brand">
+														{locked && <Icon name="lock" className="h-3 w-3" />}
+														Pro
+													</Badge>
+												)}
 											</div>
 											<p className="mt-0.5 text-[11px] uppercase tracking-wide text-zinc-400">
 												{cap(t.header)} header · {cap(t.cards)} cards
@@ -230,9 +241,15 @@ export function ThemesPage() {
 													<Icon name="eye" className="h-4 w-4" />
 													Preview
 												</Button>
-												<Button className="flex-1" onClick={() => setApplying(t)}>
-													Apply
-												</Button>
+												{locked ? (
+													<Button className="flex-1" href={BILLING_HREF}>
+														Upgrade to apply
+													</Button>
+												) : (
+													<Button className="flex-1" onClick={() => setApplying(t)}>
+														Apply
+													</Button>
+												)}
 											</>
 										)}
 									</div>

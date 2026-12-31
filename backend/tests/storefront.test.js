@@ -267,9 +267,9 @@ describe("storefront and appearance with database", { skip }, () => {
 		const initial = await agent.get("/api/storefront/theme");
 		assert.deepEqual(initial.body.theme, { key: "blush", primaryColor: null, style: DEFAULT_STYLE });
 
-		const saved = await agent.put("/api/storefront/theme").send({ key: "luxe" });
+		const saved = await agent.put("/api/storefront/theme").send({ key: "minimal" });
 		assert.equal(saved.status, 200);
-		assert.deepEqual(saved.body, { theme: { key: "luxe", primaryColor: null, style: DEFAULT_STYLE }, hasDraft: false });
+		assert.deepEqual(saved.body, { theme: { key: "minimal", primaryColor: null, style: DEFAULT_STYLE }, hasDraft: false });
 
 		// Style tweaks go through the home draft.
 		const home = (await agent.get("/api/storefront/home")).body.live;
@@ -278,15 +278,15 @@ describe("storefront and appearance with database", { skip }, () => {
 		assert.equal((await request(app).get(`/api/public/stores/${slug}`)).body.theme.primaryColor, null, "draft is private");
 		await agent.post("/api/storefront/home/publish");
 		const pub = await request(app).get(`/api/public/stores/${slug}`);
-		assert.deepEqual(pub.body.theme, { key: "luxe", primaryColor: "#aa22cc", style: { fonts: "modern", corners: "round", buttons: "outline", cards: "shadow", header: "minimal" } });
+		assert.deepEqual(pub.body.theme, { key: "minimal", primaryColor: "#aa22cc", style: { fonts: "modern", corners: "round", buttons: "outline", cards: "shadow", header: "minimal" } });
 		// Other pages get the same look.
 		assert.equal((await request(app).get(`/api/public/stores/${slug}/products`)).body.theme.style.cards, "shadow");
 
 		// Applying another theme resets the tweaks; "starter" puts its layout in a draft.
-		const bold = await agent.put("/api/storefront/theme").send({ key: "bold", layout: "starter" });
-		assert.deepEqual(bold.body, { theme: { key: "bold", primaryColor: null, style: DEFAULT_STYLE }, hasDraft: true });
+		const fresh = await agent.put("/api/storefront/theme").send({ key: "fresh", layout: "starter" });
+		assert.deepEqual(fresh.body, { theme: { key: "fresh", primaryColor: null, style: DEFAULT_STYLE }, hasDraft: true });
 		const after = (await agent.get("/api/storefront/home")).body;
-		assert.equal(after.draft.sections[1].settings.title, "Hot deals");
+		assert.equal(after.draft.sections[2].settings.title, "Deals", "Fresh starter layout");
 		assert.notEqual(after.live.sections.length, 0, "live sections stay until publish");
 
 		for (const bad of [{ key: "nope" }, {}]) {

@@ -32,6 +32,21 @@ export const customerLoginSchema = z.object({
 	password: z.string().min(1).max(72),
 });
 
+export const brandingSchema = z.object({ hidePoweredBy: z.boolean() });
+
+// Only the IDs, in their exact formats, so nothing but an ID can reach the storefront page.
+export const trackingSchema = z.object({
+	metaPixelId: z
+		.string()
+		.trim()
+		.refine((v) => v === "" || /^\d{10,20}$/.test(v), "A Facebook Pixel ID is 10 to 20 digits"),
+	gaMeasurementId: z
+		.string()
+		.trim()
+		.toUpperCase()
+		.refine((v) => v === "" || /^G-[A-Z0-9]{4,15}$/.test(v), "A Google Analytics ID looks like G-XXXXXXXXXX"),
+});
+
 export const adminStoreStatusSchema = z.object({ status: z.enum(["active", "suspended"]) });
 export const adminStorePlanSchema = z.object({ plan: z.string().trim().min(1).max(20) });
 // Partial update of a plan's rules. Prices in paisa; maxProducts null = unlimited.

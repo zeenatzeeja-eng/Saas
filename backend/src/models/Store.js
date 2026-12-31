@@ -25,6 +25,15 @@ const storeSchema = new mongoose.Schema(
 			required: true,
 		},
 		status: { type: String, enum: ["active", "suspended"], default: "active" },
+		// Premium (Pro and Business): hide the "Powered by" badge in the store footer.
+		branding: {
+			hidePoweredBy: { type: Boolean, default: false },
+		},
+		// Premium: tracking IDs only (never script code). Checked by validators/settings.js.
+		tracking: {
+			metaPixelId: { type: String, trim: true, default: "" },
+			gaMeasurementId: { type: String, trim: true, default: "" },
+		},
 		// Plan ki payment ki halat (docs/premium-plans.md). Free stores "active" rehte hain.
 		// Stripe ids are never sent to the browser.
 		subscription: {

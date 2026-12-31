@@ -18,6 +18,7 @@ import settingsRoutes from "./routes/settings.js";
 import adminRoutes from "./routes/admin.js";
 import couponRoutes from "./routes/coupons.js";
 import contentRoutes from "./routes/content.js";
+import billingRoutes from "./routes/billing.js";
 import { stripeWebhook } from "./controllers/orderController.js";
 import {
 	sellerStorefrontRouter,
@@ -53,6 +54,7 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/content", contentRoutes);
+app.use("/api/billing", billingRoutes);
 app.use("/api/storefront", sellerStorefrontRouter);
 app.use("/api/public", publicStorefrontRouter);
 

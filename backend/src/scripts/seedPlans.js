@@ -1,24 +1,16 @@
 import { env, assertEnv } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { connectDB, disconnectDB } from "../config/db.js";
-import { Plan } from "../models/Plan.js";
+import { syncPlans } from "../services/planService.js";
 
+// Creates Free, Pro and Business if missing and fills new rule fields.
+// Safe to run many times: plans the admin already edited are kept as they are.
+// (The server also does this at startup.)
 async function run() {
 	assertEnv(["MONGODB_URI"]);
 	await connectDB(env.MONGODB_URI);
-
-	// Safe to run many times: it updates the Free plan instead of adding a second one.
-	await Plan.updateOne(
-		{ key: "free" },
-		{ $set: { name: "Free", limits: { maxProducts: 20 } } },
-		{ upsert: true },
-	);
-	await Plan.updateOne(
-		{ key: "pro" },
-		{ $setOnInsert: { name: "Pro", limits: { maxProducts: 500 } } },
-		{ upsert: true },
-	);
-	logger.info("Free and Pro plans are ready");
+	const result = await syncPlans();
+	logger.info(result, "Free, Pro and Business plans are ready");
 	await disconnectDB();
 }
 

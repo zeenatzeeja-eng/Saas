@@ -40,5 +40,8 @@ export function errorHandler(err, req, res, _next) {
 	const error = { message: messageFor(err, status) };
 	// AppErrors may carry per-item details (e.g. which cart products are out of stock).
 	if (status < 500 && Array.isArray(err.details)) error.details = err.details;
+	// Plan locks (accessService): which rule stopped it, and which plan unlocks it.
+	if (status < 500 && typeof err.code === "string") error.code = err.code;
+	if (status < 500 && err.requiredPlan !== undefined) error.requiredPlan = err.requiredPlan;
 	res.status(status).json({ error });
 }

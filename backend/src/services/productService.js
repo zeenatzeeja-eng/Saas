@@ -1,12 +1,10 @@
 import cloudinary from "../config/cloudinary.js";
 import { Category } from "../models/Category.js";
-import { Plan } from "../models/Plan.js";
 import { Product } from "../models/Product.js";
-import { Store } from "../models/Store.js";
 import { AppError } from "../utils/AppError.js";
+import { assertWithinLimit } from "./accessService.js";
 
 const MAX_IMAGES = 3;
-const DEFAULT_FREE_LIMIT = 20;
 const MAX_SLUG_ATTEMPTS = 5;
 const DUPLICATE_SKU_MESSAGE =
 	"This SKU is already used by another product in your store";
@@ -37,18 +35,14 @@ async function assertCategoryInStore(categoryId, storeId) {
 }
 
 async function assertPlanLimit(storeId) {
-	// Limit store ke apne plan se aati hai (DB se, taake admin badle to foran lage).
-	// Plan na mile to Free plan, phir default.
-	const store = await Store.findById(storeId).select("planId").populate("planId");
-	const plan = store?.planId ?? (await Plan.findOne({ key: "free" }));
-	const max = plan?.limits?.maxProducts ?? DEFAULT_FREE_LIMIT;
+	// Limit store ke "abhi wale" plan se aati hai (accessService): expired Pro = Free ki limit.
 	const count = await Product.countDocuments({ storeId });
-	if (count >= max) {
-		throw new AppError(
-			403,
-			`Your plan allows up to ${max} products. Upgrade to add more.`,
-		);
-	}
+	await assertWithinLimit(
+		storeId,
+		"maxProducts",
+		count,
+		(max) => `Your plan allows up to ${max} products. Upgrade to add more.`,
+	);
 }
 
 // Compare price, price se zyada honi chahiye (warna discount ka matlab nahi).

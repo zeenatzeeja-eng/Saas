@@ -121,10 +121,9 @@ export function DashboardHome() {
 	];
 	const setupDone = steps.every((s) => s.done);
 	const attention = summary.needsAttention;
-	const usedPct = Math.min(
-		100,
-		Math.round((summary.productsCount / store.plan.limits.maxProducts) * 100),
-	);
+	const maxProducts = store.plan.limits.maxProducts; // null = unlimited
+	const usedPct =
+		maxProducts === null ? 0 : Math.min(100, Math.round((summary.productsCount / Math.max(maxProducts, 1)) * 100));
 
 	return (
 		<div className="space-y-6">
@@ -221,9 +220,16 @@ export function DashboardHome() {
 					</Card>
 
 					<Card className="p-5">
-						<p className="text-sm font-semibold text-zinc-900">{store.plan.name} plan</p>
+						<div className="flex items-center justify-between gap-2">
+							<p className="text-sm font-semibold text-zinc-900">{store.plan.name} plan</p>
+							<Link href="/dashboard/billing" className="text-xs font-medium text-brand-700 hover:underline">
+								Manage plan
+							</Link>
+						</div>
 						<p className="mt-1 text-xs text-zinc-500">
-							{summary.productsCount} of {store.plan.limits.maxProducts} products used
+							{maxProducts === null
+								? `${summary.productsCount} products · unlimited`
+								: `${summary.productsCount} of ${maxProducts} products used`}
 						</p>
 						<div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-100">
 							<div

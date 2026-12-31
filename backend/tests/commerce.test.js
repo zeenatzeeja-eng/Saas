@@ -333,7 +333,15 @@ describe("payments, accounts, returns, abandoned carts, settings and admin", { s
 		await Plan.create({ key: "pro", name: "Pro", limits: { maxProducts: 500 } });
 		const moved = await admin.patch(`/api/admin/stores/${shop.storeId}/plan`).send({ plan: "pro" });
 		assert.equal(moved.body.store.plan.key, "pro");
-		const plan = await admin.put("/api/admin/plans/free").send({ name: "Starter", maxProducts: 30 });
-		assert.deepEqual(plan.body.plan, { key: "free", name: "Starter", maxProducts: 30 });
+		const plan = await admin.put("/api/admin/plans/free").send({ name: "Starter", limits: { maxProducts: 30 }, features: { tracking: true } });
+		assert.equal(plan.status, 200, JSON.stringify(plan.body));
+		assert.equal(plan.body.plan.name, "Starter");
+		assert.equal(plan.body.plan.limits.maxProducts, 30);
+		assert.equal(plan.body.plan.features.tracking, true);
+		assert.equal(plan.body.plan.features.premiumThemes, false, "fields not sent stay as they were");
+		const unknown = await admin.put("/api/admin/plans/free").send({ maxProducts: 30 });
+		assert.equal(unknown.status, 400, "old flat shape is refused");
+		const unlimited = await admin.put("/api/admin/plans/pro").send({ limits: { maxProducts: null } });
+		assert.equal(unlimited.body.plan.limits.maxProducts, null);
 	});
 });

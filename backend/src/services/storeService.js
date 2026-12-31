@@ -4,6 +4,7 @@ import { Store } from "../models/Store.js";
 import { User } from "../models/User.js";
 import { AppError } from "../utils/AppError.js";
 import { buildSlug } from "../utils/slug.js";
+import { currentPlan } from "./accessService.js";
 
 const MAX_SLUG_ATTEMPTS = 5;
 
@@ -86,5 +87,6 @@ export async function findStoreForUser(user) {
 		await User.updateOne({ _id: user._id }, { $unset: { storeId: "" } });
 		return null;
 	}
-	return { store, plan: store.planId };
+	// The plan that applies right now (an ended paid period falls back to Free).
+	return { store, plan: await currentPlan(store) };
 }

@@ -4,6 +4,9 @@ import { requireRole } from "../middleware/requireRole.js";
 import { validate } from "../middleware/validate.js";
 import { adminPlanSchema, adminStorePlanSchema, adminStoreStatusSchema } from "../validators/settings.js";
 import * as admin from "../services/adminService.js";
+import * as manual from "../services/manualPaymentService.js";
+import { manualSettingsSchema, rejectPaymentSchema } from "../validators/billing.js";
+import { PAYMENT_REQUEST_STATUSES } from "../models/PaymentRequest.js";
 
 // Platform owner only.
 const router = Router();
@@ -31,6 +34,27 @@ router.get("/plans", async (_req, res) => {
 });
 router.put("/plans/:key", validate(adminPlanSchema), async (req, res) => {
 	res.json({ plan: await admin.updatePlan(req.params.key, req.body) });
+});
+
+// Plan payments by bank transfer / JazzCash (docs/premium-plans.md, step 4b).
+router.get("/payments", async (req, res) => {
+	const page = Math.max(1, Number(req.query.page) || 1);
+	const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+	const status = PAYMENT_REQUEST_STATUSES.includes(req.query.status) ? req.query.status : "";
+	const { items, total } = await manual.listPayments({ status, page, limit });
+	res.json({ payments: items, total, page, limit });
+});
+router.post("/payments/:id/approve", async (req, res) => {
+	res.json({ payment: await manual.approvePayment(req.params.id, req.user._id) });
+});
+router.post("/payments/:id/reject", validate(rejectPaymentSchema), async (req, res) => {
+	res.json({ payment: await manual.rejectPayment(req.params.id, req.user._id, req.body.reason) });
+});
+router.get("/settings/manual-payment", async (_req, res) => {
+	res.json({ manualPayment: await manual.getManualSettings() });
+});
+router.put("/settings/manual-payment", validate(manualSettingsSchema), async (req, res) => {
+	res.json({ manualPayment: await manual.saveManualSettings(req.body) });
 });
 
 export default router;

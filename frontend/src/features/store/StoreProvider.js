@@ -11,6 +11,12 @@ export function StoreProvider({ children }) {
 	const [store, setStore] = useState(null);
 	const [error, setError] = useState("");
 
+	// Pages that change the store (e.g. a new plan) call this so the shell updates too.
+	async function reloadStore() {
+		const data = await getMyStore();
+		setStore(data.store);
+	}
+
 	useEffect(() => {
 		let cancelled = false; // page chhod diya to purana jawab state mein na likho
 		getMyStore()
@@ -32,7 +38,7 @@ export function StoreProvider({ children }) {
 	}, []);
 
 	return (
-		<StoreContext.Provider value={{ store, error }}>
+		<StoreContext.Provider value={{ store, error, reloadStore }}>
 			{children}
 		</StoreContext.Provider>
 	);

@@ -25,6 +25,21 @@ const storeSchema = new mongoose.Schema(
 			required: true,
 		},
 		status: { type: String, enum: ["active", "suspended"], default: "active" },
+		// Plan ki payment ki halat (docs/premium-plans.md). Free stores "active" rehte hain.
+		// Stripe ids are never sent to the browser.
+		subscription: {
+			status: {
+				type: String,
+				enum: ["active", "trialing", "past_due", "expired"],
+				default: "active",
+			},
+			provider: { type: String, enum: ["none", "stripe", "manual"], default: "none" },
+			// End of the paid or trial period; null = no end (Free).
+			currentPeriodEnd: { type: Date, default: null },
+			trialUsed: { type: Boolean, default: false },
+			stripeCustomerId: { type: String, default: null },
+			stripeSubscriptionId: { type: String, default: null },
+		},
 
 		// Appearance: banners shown on the storefront (max 8).
 		banners: {

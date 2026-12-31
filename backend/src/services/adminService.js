@@ -6,6 +6,8 @@ import { Product } from "../models/Product.js";
 import { Order } from "../models/Order.js";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../config/logger.js";
+import { toPublicPlan } from "./planService.js";
+import { FEATURE_KEYS, LIMIT_KEYS } from "../config/plans.js";
 
 const LIVE = { status: { $nin: ["cancelled", "awaiting_payment"] } };
 
@@ -105,22 +107,26 @@ export async function setStorePlan(id, planKey) {
 }
 
 export async function listPlans() {
-	const plans = await Plan.find().sort({ "limits.maxProducts": 1 });
+	const plans = await Plan.find().sort({ sortOrder: 1, createdAt: 1 });
 	const counts = await Store.aggregate([{ $group: { _id: "$planId", n: { $sum: 1 } } }]);
 	const byPlan = new Map(counts.map((c) => [String(c._id), c.n]));
-	return plans.map((p) => ({
-		key: p.key,
-		name: p.name,
-		maxProducts: p.limits.maxProducts,
-		stores: byPlan.get(String(p._id)) ?? 0,
-	}));
+	return plans.map((p) => ({ ...toPublicPlan(p), stores: byPlan.get(String(p._id)) ?? 0 }));
 }
 
-export async function updatePlan(key, { name, maxProducts }) {
+// Only the fields sent are changed; changes apply at once to every store on the plan.
+export async function updatePlan(key, changes) {
 	const plan = await Plan.findOne({ key });
 	if (!plan) throw new AppError(404, "Plan not found");
-	plan.name = name;
-	plan.limits.maxProducts = maxProducts;
+	for (const field of ["name", "priceMonthly", "trialDays"]) {
+		if (changes[field] !== undefined) plan[field] = changes[field];
+	}
+	for (const k of LIMIT_KEYS) {
+		if (changes.limits?.[k] !== undefined) plan.limits[k] = changes.limits[k];
+	}
+	for (const k of FEATURE_KEYS) {
+		if (changes.features?.[k] !== undefined) plan.features[k] = changes.features[k];
+	}
 	await plan.save();
-	return { key: plan.key, name: plan.name, maxProducts: plan.limits.maxProducts };
+	logger.info({ plan: key }, "plan updated by admin");
+	return toPublicPlan(plan);
 }

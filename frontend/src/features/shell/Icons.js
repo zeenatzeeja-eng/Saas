@@ -134,6 +134,14 @@ const PATHS = {
 			<path d="m16 17 5-5-5-5M21 12H9" />
 		</>
 	),
+	card: (
+		<>
+			<rect x="2" y="5" width="20" height="14" rx="2" />
+			<path d="M2 10h20" />
+			<path d="M6 15h4" />
+		</>
+	),
+	check: <path d="m5 12 5 5L20 7" />,
 	lock: (
 		<>
 			<rect x="3" y="11" width="18" height="11" rx="2" />

@@ -11,6 +11,7 @@ const NAV = [
 	{ href: "/admin", label: "Overview", icon: "dashboard" },
 	{ href: "/admin/stores", label: "Stores", icon: "store" },
 	{ href: "/admin/plans", label: "Plans", icon: "layout" },
+	{ href: "/admin/payments", label: "Payments", icon: "card" },
 ];
 
 // Platform owner layout: dark sidebar so it is never confused with a seller dashboard.

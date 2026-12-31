@@ -25,6 +25,7 @@ import {
 } from "../services/customerService.js";
 import { dismissAttempt, listAbandoned, markReminded, trackCheckout } from "../services/abandonedService.js";
 import { getStripe } from "../services/stripe.js";
+import { handlePlanEvent, isPlanEvent } from "../services/subscriptionService.js";
 import { env } from "../config/env.js";
 import { requestReset, resetPassword as applyReset } from "../services/passwordResetService.js";
 import { RESET_SENT } from "./authControllers.js";
@@ -159,7 +160,9 @@ export async function stripeWebhook(req, res) {
 	} catch {
 		throw new AppError(400, "Invalid Stripe signature");
 	}
-	await handleStripeEvent(event);
+	// One Stripe endpoint for both: plan subscriptions, and shoppers' card orders.
+	if (isPlanEvent(event)) await handlePlanEvent(event);
+	else await handleStripeEvent(event);
 	res.json({ received: true });
 }
 

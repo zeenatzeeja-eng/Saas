@@ -115,7 +115,9 @@ export function Sidebar({ onNavigate }) {
 						<Icon name="external" className="h-4 w-4 text-zinc-400" />
 					</a>
 					<p className="mt-2 px-3 text-xs text-zinc-500">
-						Up to {store.plan.limits.maxProducts} products on your plan
+						{store.plan.limits.maxProducts === null
+							? "Unlimited products on your plan"
+							: `Up to ${store.plan.limits.maxProducts} products on your plan`}
 					</p>
 				</div>
 			)}

@@ -1,3 +1,4 @@
+import { FEATURE_KEYS } from "../config/plans.js";
 import { z } from "zod";
 
 const optionalPhone = z
@@ -33,10 +34,26 @@ export const customerLoginSchema = z.object({
 
 export const adminStoreStatusSchema = z.object({ status: z.enum(["active", "suspended"]) });
 export const adminStorePlanSchema = z.object({ plan: z.string().trim().min(1).max(20) });
-export const adminPlanSchema = z.object({
-	name: z.string().trim().min(2).max(40),
-	maxProducts: z.coerce.number().int().min(0).max(100000),
-});
+// Partial update of a plan's rules. Prices in paisa; maxProducts null = unlimited.
+export const adminPlanSchema = z
+	.object({
+		name: z.string().trim().min(2).max(40).optional(),
+		priceMonthly: z.number().int().min(0).max(100_000_000).optional(),
+		trialDays: z.number().int().min(0).max(90).optional(),
+		limits: z
+			.object({
+				maxProducts: z.number().int().min(0).max(100000).nullable().optional(),
+				aiCredits: z.number().int().min(0).max(100000).optional(),
+				staffSeats: z.number().int().min(0).max(100).optional(),
+			})
+			.strict()
+			.optional(),
+		features: z
+			.object(Object.fromEntries(FEATURE_KEYS.map((k) => [k, z.boolean().optional()])))
+			.strict()
+			.optional(),
+	})
+	.strict();
 
 export const attributesSchema = z.object({
 	attributes: z

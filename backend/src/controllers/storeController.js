@@ -2,6 +2,7 @@ import {
 	findStoreForUser,
 	createStoreForUser,
 } from "../services/storeService.js";
+import { toPublicPlan } from "../services/planService.js";
 
 const publicStore = (store, plan) => ({
 	id: store._id,
@@ -10,7 +11,12 @@ const publicStore = (store, plan) => ({
 	status: store.status,
 	logo: store.logo ?? null,
 	contact: store.contact ?? {},
-	plan: { key: plan.key, name: plan.name, limits: plan.limits },
+	plan: toPublicPlan(plan),
+	subscription: {
+		status: store.subscription?.status ?? "active",
+		provider: store.subscription?.provider ?? "none",
+		currentPeriodEnd: store.subscription?.currentPeriodEnd ?? null,
+	},
 	createdAt: store.createdAt,
 });
 

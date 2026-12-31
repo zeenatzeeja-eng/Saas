@@ -10,6 +10,7 @@ import { createProduct, getAttributes, getProduct, updateProduct } from "./produ
 import { VariantsEditor, rowsToVariants, variantsToRows } from "./VariantsEditor";
 import { RichTextEditor } from "./RichTextEditor";
 import { IMAGE_ACCEPT, prepareImage } from "@/lib/prepareImage";
+import { PlanErrorMessage } from "@/features/billing/Locked";
 
 const MAX_IMAGES = 3;
 const SKU_PATTERN = /^[A-Za-z0-9-]{3,40}$/;
@@ -229,11 +230,8 @@ export function ProductFormPage({ productId }) {
 			router.push("/dashboard/products");
 			router.refresh();
 		} catch (err) {
-			setError(
-				err.status
-					? err.message
-					: "Could not reach the server. Please try again.",
-			);
+			// Keep the whole error: a plan limit shows an Upgrade button.
+			setError(err.status ? err : "Could not reach the server. Please try again.");
 			setSubmitting(false);
 		}
 	}
@@ -484,14 +482,7 @@ export function ProductFormPage({ productId }) {
 					</p>
 				</section>
 
-				{error && (
-					<p
-						role="alert"
-						className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-					>
-						{error}
-					</p>
-				)}
+				<PlanErrorMessage error={error} />
 
 				<div className="flex justify-end gap-2 border-t border-zinc-200 pt-4">
 					<Link

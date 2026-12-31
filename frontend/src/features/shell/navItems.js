@@ -51,7 +51,10 @@ export const NAV_GROUPS = [
 		],
 	},
 	{
-		items: [{ label: "Settings", href: "/dashboard/settings", icon: "settings" }],
+		items: [
+			{ label: "Billing", href: "/dashboard/billing", icon: "card" },
+			{ label: "Settings", href: "/dashboard/settings", icon: "settings" },
+		],
 	},
 ];
 

@@ -4,11 +4,13 @@
 const API_URL = typeof window === "undefined" ? process.env.NEXT_PUBLIC_API_URL : "";
 
 export class AppError extends Error {
-	constructor(message, status, code) {
+	constructor(message, status, code, requiredPlan = null) {
 		super(message);
 		this.name = "AppError";
 		this.status = status;
 		this.code = code;
+		// Plan locks: which plan unlocks this ("pro", "business").
+		this.requiredPlan = requiredPlan;
 	}
 }
 
@@ -40,6 +42,7 @@ export async function apiFetch(path, options = {}) {
 			data?.error?.message ?? "Something went wrong",
 			response.status,
 			code,
+			data?.error?.requiredPlan ?? null,
 		);
 	}
 	return data;

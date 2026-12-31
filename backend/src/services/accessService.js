@@ -91,3 +91,45 @@ export async function assertWithinLimit(storeId, key, used, message) {
 	});
 	throw planRequired(message(max), "PLAN_LIMIT", target);
 }
+
+// ---- AI credits (step 6): a monthly allowance per plan ----
+
+// "2026-12": credits count per calendar month (UTC).
+export const monthKey = (now = new Date()) => now.toISOString().slice(0, 7);
+
+// How many credits the store has used this month, and its plan's limit (null = unlimited).
+export function aiCreditsOf(store, plan, now = new Date()) {
+	const used = store.aiUsage?.month === monthKey(now) ? store.aiUsage.used ?? 0 : 0;
+	return { used, limit: limitOf(plan, "aiCredits") };
+}
+
+// Takes one credit before an AI call, or throws PLAN_LIMIT. The check and the count are
+// one database update, so two clicks at the same moment can never pass the limit.
+export async function takeAiCredit(storeId, now = new Date()) {
+	const store = await Store.findById(storeId).select("planId subscription aiUsage").populate("planId");
+	if (!store) throw new AppError(404, "Store not found");
+	const plan = await currentPlan(store, now);
+	const limit = limitOf(plan, "aiCredits");
+	const month = monthKey(now);
+	// First use in a new month: start counting from 0.
+	await Store.updateOne({ _id: storeId, "aiUsage.month": { $ne: month } }, { $set: { aiUsage: { month, used: 0 } } });
+	const filter = { _id: storeId, "aiUsage.month": month };
+	if (limit !== null) filter["aiUsage.used"] = { $lt: limit };
+	const updated = await Store.findOneAndUpdate(filter, { $inc: { "aiUsage.used": 1 } }, { returnDocument: "after" }).select("aiUsage");
+	if (!updated) {
+		const target = await upgradeTarget((p) => {
+			const other = limitOf(p, "aiCredits");
+			return other === null || other > limit;
+		});
+		const message = limit
+			? `You've used all ${limit} AI credits for this month. Upgrade for more, or wait until next month.`
+			: "Your plan has no AI credits. Upgrade to use AI writing.";
+		throw planRequired(message, "PLAN_LIMIT", target);
+	}
+	return { month, used: updated.aiUsage.used, limit };
+}
+
+// Gives the credit back when the AI call failed, so sellers only pay for answers.
+export async function refundAiCredit(storeId, month) {
+	await Store.updateOne({ _id: storeId, "aiUsage.month": month, "aiUsage.used": { $gt: 0 } }, { $inc: { "aiUsage.used": -1 } });
+}

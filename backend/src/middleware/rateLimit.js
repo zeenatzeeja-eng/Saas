@@ -71,6 +71,14 @@ export const aiLimiter = rateLimit({
 	message: "You have asked for many name ideas. Please wait a while and try again.",
 });
 
+// AI product descriptions: monthly credits are the real limit; this stops bursts.
+export const aiWriteLimiter = rateLimit({
+	windowMs: 60 * MINUTE,
+	max: 40,
+	key: (req) => String(req.user?._id ?? req.ip),
+	message: "You have asked AI to write many times. Please wait a while and try again.",
+});
+
 export const registerLimiter = rateLimit({
 	windowMs: 60 * MINUTE,
 	max: 10,

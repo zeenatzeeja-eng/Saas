@@ -289,9 +289,7 @@ export function BillingPage() {
 					<CardHeader title="Usage" />
 					<div className="space-y-4 p-5">
 						<UsageBar label="Products" used={usage.products} max={plan.limits.maxProducts} />
-						<p className="text-sm text-zinc-500">
-							AI credits: {formatLimit(plan.limits.aiCredits)} per month
-						</p>
+						<UsageBar label="AI credits this month" used={usage.aiCredits ?? 0} max={plan.limits.aiCredits} />
 					</div>
 				</Card>
 			</div>

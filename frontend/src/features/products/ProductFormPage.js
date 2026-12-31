@@ -9,6 +9,7 @@ import { flattenCategories } from "@/features/categories/flattenCategories";
 import { createProduct, getAttributes, getProduct, updateProduct } from "./productsApi";
 import { VariantsEditor, rowsToVariants, variantsToRows } from "./VariantsEditor";
 import { RichTextEditor } from "./RichTextEditor";
+import { AiDescriptionWriter } from "./AiDescriptionWriter";
 import { IMAGE_ACCEPT, prepareImage } from "@/lib/prepareImage";
 import { PlanErrorMessage } from "@/features/billing/Locked";
 
@@ -37,6 +38,8 @@ export function ProductFormPage({ productId }) {
 	const [comparePrice, setComparePrice] = useState("");
 	const [stock, setStock] = useState("0");
 	const [description, setDescription] = useState("");
+	// Bumped when AI writes the text, so the editor reloads with it.
+	const [editorKey, setEditorKey] = useState(0);
 	const [isActive, setIsActive] = useState(true);
 
 	const [hasVariants, setHasVariants] = useState(false);
@@ -390,8 +393,21 @@ export function ProductFormPage({ productId }) {
 					</label>
 
 					<div className="md:col-span-2">
-						<span className={labelClass}>Description</span>
+						<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+							<span className={labelClass}>Description</span>
+							<AiDescriptionWriter
+								productName={name}
+								categoryName={categories.find((c) => c.id === categoryId)?.name}
+								hasDescription={description.replace(/<[^>]*>/g, "").trim().length > 0}
+								disabled={submitting}
+								onWritten={(html) => {
+									setDescription(html);
+									setEditorKey((k) => k + 1);
+								}}
+							/>
+						</div>
 						<RichTextEditor
+							key={editorKey}
 							value={description}
 							onChange={setDescription}
 							disabled={submitting}

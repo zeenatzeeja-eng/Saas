@@ -29,6 +29,11 @@ const storeSchema = new mongoose.Schema(
 		branding: {
 			hidePoweredBy: { type: Boolean, default: false },
 		},
+		// AI credits used this month (month = "YYYY-MM", UTC). A new month starts from 0.
+		aiUsage: {
+			month: { type: String, default: "" },
+			used: { type: Number, min: 0, default: 0 },
+		},
 		// Premium: tracking IDs only (never script code). Checked by validators/settings.js.
 		tracking: {
 			metaPixelId: { type: String, trim: true, default: "" },

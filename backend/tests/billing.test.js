@@ -49,7 +49,7 @@ describe("billing overview (premium plans step 3)", { skip }, () => {
 		assert.equal(res.status, 200, JSON.stringify(res.body));
 		const { billing } = res.body;
 		assert.equal(billing.plan.key, "free");
-		assert.deepEqual(billing.usage, { products: 1 });
+		assert.deepEqual(billing.usage, { products: 1, aiCredits: 0 });
 		assert.deepEqual(billing.plans.map((p) => p.key), ["free", "pro", "business"]);
 		assert.equal(billing.plans[1].priceMonthly, 250000);
 		assert.deepEqual(billing.subscription, { status: "active", provider: "none", currentPeriodEnd: null, trialUsed: false, canManage: false });

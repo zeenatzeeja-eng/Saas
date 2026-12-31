@@ -35,3 +35,12 @@ export function getAttributes() {
 export function saveAttributes(attributes) {
 	return apiFetch("/api/settings/attributes", { method: "PUT", body: { attributes } });
 }
+
+// "Write with AI" (one monthly AI credit per answer).
+export function getAiWriterStatus() {
+	return apiFetch("/api/products/ai-description/status");
+}
+
+export function writeDescriptionWithAi(body) {
+	return apiFetch("/api/products/ai-description", { method: "POST", body });
+}
